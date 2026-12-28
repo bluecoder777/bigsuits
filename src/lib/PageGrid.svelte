@@ -6,7 +6,6 @@
   let { editor, onpick }: { editor: Editor; onpick: (gap: number) => void } = $props();
 
   const CHALKS = ['#eef5ec', '#8fd3ff', '#ffb38a', '#e2b5ff', '#a8e68c', '#ff9fb8'];
-  const SHEET = 180;
 
   let list: HTMLUListElement;
   let menu: HTMLDivElement;
@@ -45,13 +44,15 @@
   }
 
   function sheetSize(page: PageItem) {
-    const scale = SHEET / Math.max(page.width, page.height);
-    return `width:${Math.max(24, page.width * scale)}px;height:${Math.max(24, page.height * scale)}px`;
+    const { width, height } = editor.sizeOf(page);
+    const percent = 100 / Math.max(width, height);
+    return `width:${Math.max(12, width * percent)}%;height:${Math.max(12, height * percent)}%`;
   }
 
   function describe(page: PageItem, i: number) {
     if (page.kind === 'blank') return `Page ${i + 1}, blank`;
     const source = editor.sources[sourceIndex.get(page.sourceId)!];
+    if (page.kind === 'image') return `Page ${i + 1}, image ${source.name}`;
     return `Page ${i + 1}, originally page ${page.index + 1} of ${source.name}`;
   }
 
@@ -306,7 +307,7 @@
         </span>
         <span class="label">
           {i + 1}
-          {#if editor.sources.length > 1 && page.kind === 'page'}
+          {#if editor.sources.length > 1 && page.kind !== 'blank'}
             {const s = $derived(sourceIndex.get(page.sourceId)!)}
             <span class="from" style="color:{CHALKS[s % CHALKS.length]}">{editor.sources[s].name}</span>
           {/if}
@@ -318,7 +319,7 @@
 </ul>
 
 <div bind:this={menu} class="menu" popover="auto">
-  <button class="btn" onclick={() => choose(onpick)}>Pages from a PDF</button>
+  <button class="btn" onclick={() => choose(onpick)}>PDF or images</button>
   <button class="btn" onclick={() => choose((gap) => editor.addBlank(gap))}>Blank page</button>
 </div>
 
@@ -372,8 +373,11 @@
   }
   .well {
     display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     place-items: center;
-    height: 180px;
+    width: min(180px, 100%);
+    aspect-ratio: 1;
+    margin: 0 auto;
   }
   .sheet {
     display: grid;
@@ -387,6 +391,7 @@
     display: block;
     width: 100%;
     height: 100%;
+    object-fit: contain;
     pointer-events: none;
   }
   .note {
@@ -498,14 +503,6 @@
     ul {
       --gap: 20px;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .well {
-      height: auto;
-      aspect-ratio: 1;
-    }
-    .sheet {
-      max-width: 100%;
-      max-height: 100%;
     }
   }
 </style>

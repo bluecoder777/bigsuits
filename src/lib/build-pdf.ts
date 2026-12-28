@@ -13,7 +13,7 @@ import {
   PDFStream,
   PDFString,
 } from '@cantoo/pdf-lib';
-import type { PageItem, SourceFile } from './types';
+import type { ImagePage, ImageSource, PageItem, SourceFile } from './types';
 
 const N = (name: string) => PDFName.of(name);
 const INHERITABLE = ['Resources', 'MediaBox', 'CropBox', 'Rotate'].map(N);
@@ -33,6 +33,7 @@ export async function buildPdf(sources: SourceFile[], pages: PageItem[]): Promis
   let out: PDFDocument | undefined;
 
   for (const source of sources) {
+    if (source.kind !== 'pdf') continue;
     const items = pages.filter((p) => p.kind === 'page' && p.sourceId === source.id);
     if (items.length === 0) continue;
 
@@ -66,9 +67,15 @@ export async function buildPdf(sources: SourceFile[], pages: PageItem[]): Promis
   out ??= await PDFDocument.create();
   const { context, catalog } = out;
 
+  const images = new Map(sources.flatMap((s) => (s.kind === 'image' ? [[s.id, s]] : [])));
+  for (const p of pages) {
+    if (p.kind === 'image') refs.set(p.id, await addImagePage(out, images.get(p.sourceId)!, p));
+  }
+  await out.flush();
+
   const treeRef = context.nextRef();
   const kids = pages.map((p) => {
-    if (p.kind === 'page') return refs.get(p.id)!;
+    if (p.kind !== 'blank') return refs.get(p.id)!;
     const leaf = PDFPageLeaf.withContextAndParent(context, treeRef);
     leaf.set(N('MediaBox'), context.obj([0, 0, p.width, p.height]));
     return context.register(leaf);
@@ -81,6 +88,38 @@ export async function buildPdf(sources: SourceFile[], pages: PageItem[]): Promis
 
   dropUnreachable(context);
   return out.save({ addDefaultPage: false, updateFieldAppearances: false, rewrite: true });
+}
+
+/** Makes a page with the image as large as fits, centred. */
+async function addImagePage(doc: PDFDocument, source: ImageSource, page: ImagePage): Promise<PDFRef> {
+  const { context } = doc;
+  const bytes = new Uint8Array(await source.file.arrayBuffer());
+  const image = source.format === 'jpeg' ? await doc.embedJpg(bytes) : await doc.embedPng(bytes);
+
+  // Lay out the stored pixels, then let the page's own rotation turn them upright.
+  const sideways = source.rotate % 180 !== 0;
+  const w = sideways ? page.height : page.width;
+  const h = sideways ? page.width : page.height;
+  const scale = Math.min(w / image.width, h / image.height);
+  const [iw, ih] = [image.width * scale, image.height * scale];
+  const matrix = [iw, 0, 0, ih, (w - iw) / 2, (h - ih) / 2].map((n) => n.toFixed(4)).join(' ');
+
+  return context.register(
+    PDFPageLeaf.fromMapWithContext(
+      new Map(
+        (
+          context.obj({
+            Type: 'Page',
+            MediaBox: [0, 0, w, h],
+            Rotate: source.rotate,
+            Resources: { XObject: { Image: image.ref } },
+            Contents: context.register(context.stream(`q ${matrix} cm /Image Do Q`)),
+          }) as PDFDict
+        ).entries(),
+      ),
+      context,
+    ),
+  );
 }
 
 /** Pages can inherit settings from the page tree, which is about to be replaced. */

@@ -1,11 +1,16 @@
-import { cpSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig, type Plugin } from 'vite';
 
 // pdf.js fetches these at runtime for some PDFs (Asian text, non-embedded
 // fonts, JPEG 2000 scans). Serve our own copies so nothing comes from a CDN.
-for (const dir of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) {
-  cpSync(`node_modules/pdfjs-dist/${dir}`, `public/pdfjs/${dir}`, { recursive: true });
+const { version } = JSON.parse(readFileSync('node_modules/pdfjs-dist/package.json', 'utf8'));
+const stamp = 'public/pdfjs/version.txt';
+if (!existsSync(stamp) || readFileSync(stamp, 'utf8') !== version) {
+  for (const dir of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) {
+    cpSync(`node_modules/pdfjs-dist/${dir}`, `public/pdfjs/${dir}`, { recursive: true });
+  }
+  writeFileSync(stamp, version);
 }
 
 // The privacy promise, enforced by the browser: the built page may only talk

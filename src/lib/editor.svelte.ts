@@ -1,20 +1,19 @@
 import { download, exportPdf } from './export';
 import { moveTo, nudge, sameOrder } from './order';
+import { isImage, openImage } from './image-view';
+import { A4, pageSize, type ImagePaper } from './page-size';
 import { Cancelled, openPdf, renderThumb, type PdfDoc } from './pdf-view';
-import type { PageItem, SourceFile } from './types';
+import type { ImageSource, PageItem, PdfSource } from './types';
 
-interface Source extends SourceFile {
-  name: string;
-  doc: PdfDoc;
-}
+type Source = { name: string } & ((PdfSource & { doc: PdfDoc }) | ImageSource);
 
-const A4 = { width: 595.28, height: 841.89 };
 const plural = (n: number) => (n === 1 ? '1 page' : `${n} pages`);
 
 export class Editor {
   sources = $state.raw<Source[]>([]);
   pages = $state.raw<PageItem[]>([]);
   selected = $state.raw<ReadonlySet<string>>(new Set());
+  imagePaper = $state<ImagePaper>('image');
   busy = $state<string | null>(null);
   status = $state('');
   error = $state<string | null>(null);
@@ -23,28 +22,46 @@ export class Editor {
   #past = $state.raw<PageItem[][]>([]);
   #future = $state.raw<PageItem[][]>([]);
   #saved = $state.raw<PageItem[]>([]);
+  #savedPaper = $state<ImagePaper>('image');
   #thumbs = new Map<string, Promise<string>>();
 
   canUndo = $derived(this.#past.length > 0);
   canRedo = $derived(this.#future.length > 0);
-  unsaved = $derived(!sameOrder(this.pages, this.#saved));
+  hasImages = $derived(this.pages.some((p) => p.kind === 'image'));
+  unsaved = $derived(
+    !sameOrder(this.pages, this.#saved) || (this.hasImages && this.imagePaper !== this.#savedPaper),
+  );
 
-  /** Opens PDFs and inserts all their pages at `gap` (default: after the selection). */
+  sizeOf(page: PageItem) {
+    return pageSize(page, this.imagePaper);
+  }
+
+  /** Opens PDFs and images and inserts their pages at `gap` (default: after the selection). */
   async addFiles(files: Iterable<File>, gap?: number) {
     if (this.busy) return;
     this.error = null;
     const isFirst = this.sources.length === 0;
     const added: PageItem[] = [];
     const problems: string[] = [];
+    // File pickers return files in an unhelpful order; "scan 2" should precede "scan 10".
+    const sorted = [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 
-    for (const file of files) {
+    for (const file of sorted) {
       this.busy = `Opening ${file.name}`;
       try {
+        const id = crypto.randomUUID();
+        if (isImage(file)) {
+          const { image, width, height, thumb } = await openImage(file);
+          const page: PageItem = { kind: 'image', id: crypto.randomUUID(), sourceId: id, width, height };
+          this.#thumbs.set(page.id, Promise.resolve(thumb));
+          this.sources = [...this.sources, { kind: 'image', id, name: file.name, ...image }];
+          added.push(page);
+          continue;
+        }
         // Keep our own copy, so changes to the file on disk can't break saving.
         const blob = new Blob([await file.arrayBuffer()]);
         const { doc, password, sizes } = await openPdf(blob, (wrong) => this.#ask(file.name, wrong));
-        const id = crypto.randomUUID();
-        this.sources = [...this.sources, { id, name: file.name, file: blob, password, doc }];
+        this.sources = [...this.sources, { kind: 'pdf', id, name: file.name, file: blob, password, doc }];
         sizes.forEach((size, index) =>
           added.push({ kind: 'page', id: crypto.randomUUID(), sourceId: id, index, ...size }),
         );
@@ -57,12 +74,15 @@ export class Editor {
 
     this.busy = null;
     if (problems.length) {
-      this.error = `Couldn't open ${problems.join(', ')}. The file may be damaged or not a PDF.`;
+      const hint = problems.some((name) => /\.(heic|heif|tiff?)$/i.test(name))
+        ? 'This browser may not support that image type. Try saving it as a JPEG first.'
+        : 'The file may be damaged, or not a PDF or image.';
+      this.error = `Couldn't open ${problems.join(', ')}. ${hint}`;
     }
     if (added.length === 0) return;
     if (isFirst) {
       this.pages = added;
-      this.#saved = this.sources.length === 1 ? added : [];
+      this.#saved = this.sources.length === 1 && !this.hasImages ? added : [];
       this.status = `Opened ${plural(added.length)}`;
     } else {
       this.#insert(added, gap);
@@ -70,8 +90,13 @@ export class Editor {
   }
 
   addBlank(gap = this.#defaultGap()) {
-    const { width, height } = this.pages[gap - 1] ?? this.pages[gap] ?? A4;
+    const { width, height } = this.#sizeNear(gap);
     this.#insert([{ kind: 'blank', id: crypto.randomUUID(), width, height }], gap);
+  }
+
+  #sizeNear(gap: number) {
+    const page = this.pages[gap - 1] ?? this.pages[gap];
+    return page ? this.sizeOf(page) : A4;
   }
 
   deleteSelected() {
@@ -108,14 +133,22 @@ export class Editor {
     if (this.busy || this.pages.length === 0) return;
     this.error = null;
     this.busy = 'Making your PDF';
-    const pages = this.pages;
+    const { pages, imagePaper } = this;
     try {
-      const sources = this.sources.map(({ id, file, password }) => ({ id, file, password }));
-      const pdf = await exportPdf({ sources, pages });
-      const name = this.sources[0].name.replace(/\.pdf$/i, '');
-      download(pdf, `${name}-edited.pdf`);
+      const sources = this.sources.map((s) => {
+        if (s.kind === 'image') return s;
+        const { doc: _, ...source } = s; // a live pdf.js document can't be sent to a worker
+        return source;
+      });
+      const sized = pages.map((p) => ({ ...p, ...this.sizeOf(p) }));
+      const pdf = await exportPdf({ sources, pages: sized });
+      const first = this.sources[0];
+      const base = first.name.replace(/\.[^.]+$/, '');
+      const name = first.kind === 'pdf' ? `${base}-edited.pdf` : `${base}.pdf`;
+      download(pdf, name);
       this.#saved = pages;
-      this.status = `Downloaded ${name}-edited.pdf`;
+      this.#savedPaper = imagePaper;
+      this.status = `Downloaded ${name}`;
     } catch (e) {
       console.error(e);
       this.error = `Couldn't make the PDF. ${e instanceof Error ? e.message : ''}`;
@@ -125,7 +158,9 @@ export class Editor {
   }
 
   close() {
-    for (const source of this.sources) void source.doc.loadingTask.destroy();
+    for (const source of this.sources) {
+      if (source.kind === 'pdf') void source.doc.loadingTask.destroy();
+    }
     for (const thumb of this.#thumbs.values()) thumb.then(URL.revokeObjectURL, () => {});
     this.#thumbs.clear();
     this.sources = [];
@@ -137,10 +172,11 @@ export class Editor {
   }
 
   thumb(page: PageItem): Promise<string> | null {
-    if (page.kind === 'blank') return null;
     const cached = this.#thumbs.get(page.id);
     if (cached) return cached;
-    const source = this.sources.find((s) => s.id === page.sourceId)!;
+    if (page.kind !== 'page') return null; // images get theirs when opened
+    const source = this.sources.find((s) => s.id === page.sourceId);
+    if (source?.kind !== 'pdf') return null;
     const thumb = renderThumb(source.doc, page.index);
     this.#thumbs.set(page.id, thumb);
     return thumb;

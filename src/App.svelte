@@ -77,10 +77,10 @@
 <input
   bind:this={picker}
   type="file"
-  accept="application/pdf,.pdf"
+  accept="application/pdf,.pdf,image/*"
   multiple
   hidden
-  aria-label="Choose PDF files"
+  aria-label="Choose PDF or image files"
   onchange={picked}
 />
 
@@ -88,7 +88,7 @@
   <header>
     <button class="btn name" onclick={close} title="Close and start over">bigsuits</button>
     <div class="tools" role="toolbar" aria-label="Edit pages">
-      <button class="btn" disabled={!!editor.busy} onclick={() => pick()}>Add PDF</button>
+      <button class="btn" disabled={!!editor.busy} onclick={() => pick()}>Add files</button>
       <button class="btn" disabled={!!editor.busy} onclick={() => editor.addBlank()}>Add blank page</button>
       <button
         class="btn"
@@ -99,6 +99,16 @@
       </button>
       <button class="btn" disabled={!!editor.busy || !editor.canUndo} onclick={() => editor.undo()}>Undo</button>
       <button class="btn" disabled={!!editor.busy || !editor.canRedo} onclick={() => editor.redo()}>Redo</button>
+      {#if editor.hasImages}
+        <label class="paper">
+          Image page size
+          <select bind:value={editor.imagePaper} disabled={!!editor.busy}>
+            <option value="image">Same as image</option>
+            <option value="a4">A4</option>
+            <option value="letter">US Letter</option>
+          </select>
+        </label>
+      {/if}
     </div>
     <button
       class="btn primary"
@@ -137,16 +147,16 @@
   <main class="landing">
     <div class="pitch">
       <p class="wordmark">bigsuits</p>
-      <h1>Rearrange a PDF without uploading it.</h1>
+      <h1>Edit PDFs without uploading them.</h1>
       <p>
-        Add, delete and reorder pages. Your files are opened, edited and saved right here in your
+        Add, delete and reorder pages, or turn images into a PDF. Your files are opened, edited and saved right here in your
         browser, and never leave your device.
       </p>
     </div>
     <button class={['sheet', { over: fileOver }]} disabled={!!editor.busy} onclick={() => pick()}>
       <span class="cut"></span>
-      <strong>{editor.busy ? `${editor.busy}…` : 'Drop a PDF here'}</strong>
-      <span class="choose">{editor.busy ? 'Large files take a moment' : 'or click to choose one'}</span>
+      <strong>{editor.busy ? `${editor.busy}…` : 'Drop PDFs or images here'}</strong>
+      <span class="choose">{editor.busy ? 'Large files take a moment' : 'or click to choose files'}</span>
     </button>
   </main>
 {/if}
@@ -178,6 +188,22 @@
     flex: 1;
     flex-wrap: wrap;
     gap: 2px;
+  }
+  .paper {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-inline: 14px;
+    color: var(--chalk-dim);
+  }
+  select {
+    min-height: 34px;
+    padding: 0 8px;
+    border: 1px solid var(--chalk-dim);
+    border-radius: 8px;
+    background: var(--mat);
+    color: var(--chalk);
+    font: inherit;
   }
   .error {
     display: flex;
