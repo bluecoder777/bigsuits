@@ -1,4 +1,4 @@
-# PDF Editor
+# bigsuits
 
 Add, delete and rearrange PDF pages, and turn images into PDFs, in the browser. Files are never uploaded.
 
