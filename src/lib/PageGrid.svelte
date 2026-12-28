@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import type { Editor } from './editor.svelte';
+  import type { Thumb } from './pdf-view';
   import type { PageItem } from './types';
 
   let { editor, onpick }: { editor: Editor; onpick: (gap: number) => void } = $props();
@@ -11,7 +12,7 @@
   let menu: HTMLDivElement;
   let menuGap = 0;
 
-  let thumbs = $state<Record<string, string | 'failed'>>({});
+  let thumbs = $state<Record<string, Thumb | 'failed'>>({});
   let current = $state<string>();
   let anchor: string | undefined;
 
@@ -300,8 +301,10 @@
               <span class="note">Blank</span>
             {:else if thumbs[page.id] === 'failed'}
               <span class="note">No preview</span>
+            {:else if thumbs[page.id] instanceof HTMLCanvasElement}
+              <span class="drawn" {@attach (node) => node.append(thumbs[page.id] as HTMLCanvasElement)}></span>
             {:else if thumbs[page.id]}
-              <img src={thumbs[page.id]} alt="" draggable="false" />
+              <img src={thumbs[page.id] as string} alt="" draggable="false" />
             {/if}
           </span>
         </span>
@@ -387,7 +390,11 @@
     background: #fff;
     box-shadow: 0 3px 10px rgb(0 0 0 / 0.35);
   }
-  img {
+  .drawn {
+    display: contents;
+  }
+  img,
+  .drawn :global(canvas) {
     display: block;
     width: 100%;
     height: 100%;

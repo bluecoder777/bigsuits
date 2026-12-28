@@ -1,3 +1,4 @@
+import { CanvasBlocked, canReadCanvas } from './canvas';
 import { cleanJpeg } from './jpeg';
 import type { ImageSource } from './types';
 
@@ -29,7 +30,9 @@ export async function openImage(file: File): Promise<OpenedImage> {
     if (!w || !h) throw new Error('The image has no size.');
 
     const shrink = Math.min(1, THUMB_SIZE / Math.max(w, h));
-    const thumb = await draw(picture, w * shrink, h * shrink, 'image/webp');
+    const thumb = canReadCanvas()
+      ? await draw(picture, w * shrink, h * shrink, 'image/webp')
+      : new Blob([bytes], { type: file.type });
     return {
       image: await convert(bytes, picture, w, h),
       width: w * 0.75,
@@ -63,6 +66,7 @@ async function convert(bytes: Uint8Array<ArrayBuffer>, picture: HTMLImageElement
 }
 
 async function draw(picture: HTMLImageElement, w: number, h: number, type: string): Promise<Blob> {
+  if (!canReadCanvas()) throw new CanvasBlocked();
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(w));
   canvas.height = Math.max(1, Math.round(h));

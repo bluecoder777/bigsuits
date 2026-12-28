@@ -1,8 +1,9 @@
 import { download, exportPdf } from './export';
 import { moveTo, nudge, sameOrder } from './order';
+import { CanvasBlocked } from './canvas';
 import { isImage, openImage } from './image-view';
 import { A4, pageSize, type ImagePaper } from './page-size';
-import { Cancelled, openPdf, renderThumb, type PdfDoc } from './pdf-view';
+import { Cancelled, openPdf, renderThumb, type PdfDoc, type Thumb } from './pdf-view';
 import type { ImageSource, PageItem, PdfSource } from './types';
 
 type Source = { name: string } & ((PdfSource & { doc: PdfDoc }) | ImageSource);
@@ -27,7 +28,7 @@ export class Editor {
   #future = $state.raw<PageItem[][]>([]);
   #saved = $state.raw<PageItem[]>([]);
   #savedPaper = $state<ImagePaper>('image');
-  #thumbs = new Map<string, Promise<string>>();
+  #thumbs = new Map<string, Promise<Thumb>>();
 
   canUndo = $derived(this.#past.length > 0);
   canRedo = $derived(this.#future.length > 0);
@@ -47,6 +48,7 @@ export class Editor {
     const isFirst = this.sources.length === 0;
     const added: PageItem[] = [];
     const problems: string[] = [];
+    let blocked = false;
     // File pickers return files in an unhelpful order; "scan 2" should precede "scan 10".
     const sorted = [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 
@@ -73,12 +75,15 @@ export class Editor {
         if (e instanceof Cancelled) continue;
         console.error(e);
         problems.push(file.name);
+        blocked ||= e instanceof CanvasBlocked;
       }
     }
 
     this.busy = null;
     if (problems.length) {
-      const hint = problems.some((name) => /\.(heic|heif|tiff?)$/i.test(name))
+      const hint = blocked
+        ? "This browser's privacy protection blocks converting that image type. Allow canvas access for this site, or save the image as a JPEG or PNG first."
+        : problems.some((name) => /\.(heic|heif|tiff?)$/i.test(name))
         ? 'This browser may not support that image type. Try saving it as a JPEG first.'
         : 'The file may be damaged, or not a PDF or image.';
       this.error = `Couldn't open ${problems.join(', ')}. ${hint}`;
@@ -165,7 +170,9 @@ export class Editor {
     for (const source of this.sources) {
       if (source.kind === 'pdf') void source.doc.loadingTask.destroy();
     }
-    for (const thumb of this.#thumbs.values()) thumb.then(URL.revokeObjectURL, () => {});
+    for (const thumb of this.#thumbs.values()) {
+      thumb.then((t) => typeof t === 'string' && URL.revokeObjectURL(t), () => {});
+    }
     this.#thumbs.clear();
     this.sources = [];
     this.pages = this.#saved = [];
@@ -175,7 +182,7 @@ export class Editor {
     this.status = '';
   }
 
-  thumb(page: PageItem): Promise<string> | null {
+  thumb(page: PageItem): Promise<Thumb> | null {
     const cached = this.#thumbs.get(page.id);
     if (cached) return cached;
     if (page.kind !== 'page') return null; // images get theirs when opened

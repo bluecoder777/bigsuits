@@ -1,5 +1,8 @@
-import * as pdfjs from 'pdfjs-dist';
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+// The legacy build: the standard one draws nothing in browsers without very new
+// JavaScript features, such as Map.getOrInsertComputed (missing in Firefox 143).
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { canReadCanvas } from './canvas';
+import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -60,8 +63,13 @@ const MAX_ACTIVE = 3;
 let active = 0;
 const waiting: (() => void)[] = [];
 
-/** Renders a page to a small image and returns its object URL. */
-export async function renderThumb(doc: PdfDoc, index: number): Promise<string> {
+export type Thumb = string | HTMLCanvasElement;
+
+/**
+ * Renders a page to a small image and returns its object URL, or the canvas
+ * itself (which takes more memory) if the browser won't let us read it.
+ */
+export async function renderThumb(doc: PdfDoc, index: number): Promise<Thumb> {
   if (active >= MAX_ACTIVE) await new Promise<void>((next) => waiting.push(next));
   else active++;
   try {
@@ -75,6 +83,7 @@ export async function renderThumb(doc: PdfDoc, index: number): Promise<string> {
     canvas.height = Math.max(1, Math.round(viewport.height));
     await page.render({ canvas, viewport }).promise;
     page.cleanup();
+    if (!canReadCanvas()) return canvas;
     const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.9));
     if (!blob) throw new Error('Could not draw the page.');
     return URL.createObjectURL(blob);
