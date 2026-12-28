@@ -9,6 +9,10 @@ type Source = { name: string } & ((PdfSource & { doc: PdfDoc }) | ImageSource);
 
 const plural = (n: number) => (n === 1 ? '1 page' : `${n} pages`);
 
+// Not crypto.randomUUID: browsers leave it out when a page is served over plain HTTP.
+let lastId = 0;
+const newId = () => String(++lastId);
+
 export class Editor {
   sources = $state.raw<Source[]>([]);
   pages = $state.raw<PageItem[]>([]);
@@ -49,10 +53,10 @@ export class Editor {
     for (const file of sorted) {
       this.busy = `Opening ${file.name}`;
       try {
-        const id = crypto.randomUUID();
+        const id = newId();
         if (isImage(file)) {
           const { image, width, height, thumb } = await openImage(file);
-          const page: PageItem = { kind: 'image', id: crypto.randomUUID(), sourceId: id, width, height };
+          const page: PageItem = { kind: 'image', id: newId(), sourceId: id, width, height };
           this.#thumbs.set(page.id, Promise.resolve(thumb));
           this.sources = [...this.sources, { kind: 'image', id, name: file.name, ...image }];
           added.push(page);
@@ -63,7 +67,7 @@ export class Editor {
         const { doc, password, sizes } = await openPdf(blob, (wrong) => this.#ask(file.name, wrong));
         this.sources = [...this.sources, { kind: 'pdf', id, name: file.name, file: blob, password, doc }];
         sizes.forEach((size, index) =>
-          added.push({ kind: 'page', id: crypto.randomUUID(), sourceId: id, index, ...size }),
+          added.push({ kind: 'page', id: newId(), sourceId: id, index, ...size }),
         );
       } catch (e) {
         if (e instanceof Cancelled) continue;
@@ -91,7 +95,7 @@ export class Editor {
 
   addBlank(gap = this.#defaultGap()) {
     const { width, height } = this.#sizeNear(gap);
-    this.#insert([{ kind: 'blank', id: crypto.randomUUID(), width, height }], gap);
+    this.#insert([{ kind: 'blank', id: newId(), width, height }], gap);
   }
 
   #sizeNear(gap: number) {
