@@ -1,0 +1,82 @@
+/* The workspace is a cutting mat: paper goes on it, gets cut and rearranged. */
+:root {
+  --mat: #17443c;
+  --mat-deep: #103229;
+  --mat-line: rgb(214 240 226 / 0.07);
+  --mat-line-strong: rgb(214 240 226 / 0.14);
+  --chalk: #eef5ec;
+  --chalk-dim: #b4ccc0;
+  --tape: #f4c531;
+  --ink: #14231f;
+  --warn: #ffb4a2;
+  color-scheme: dark;
+  font-family: 'Familjen Grotesk Variable', system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--chalk);
+  background-color: var(--mat);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background:
+    linear-gradient(var(--mat-line-strong) 1px, transparent 1px) 0 0 / 120px 120px,
+    linear-gradient(90deg, var(--mat-line-strong) 1px, transparent 1px) 0 0 / 120px 120px,
+    linear-gradient(var(--mat-line) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, var(--mat-line) 1px, transparent 1px) 0 0 / 24px 24px;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--tape);
+  outline-offset: 2px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.btn:hover:not(:disabled) {
+  background: rgb(238 245 236 / 0.1);
+}
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.btn.primary {
+  background: var(--tape);
+  color: var(--ink);
+}
+.btn.primary:hover:not(:disabled) {
+  background: #ffd650;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
