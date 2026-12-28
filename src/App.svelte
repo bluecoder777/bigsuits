@@ -86,7 +86,7 @@
 
 {#if open}
   <header>
-    <button class="btn name" onclick={close} title="Close and start over">bigsuits</button>
+    <button class="btn name" onclick={close} title="Close and start over">PDF Editor</button>
     <div class="tools" role="toolbar" aria-label="Edit pages">
       <button class="btn" disabled={!!editor.busy} onclick={() => pick()}>Add files</button>
       <button class="btn" disabled={!!editor.busy} onclick={() => editor.addBlank()}>Add blank page</button>
@@ -146,7 +146,7 @@
 {:else}
   <main class="landing">
     <div class="pitch">
-      <p class="wordmark">bigsuits</p>
+      <p class="wordmark">PDF Editor</p>
       <h1>Edit PDFs without uploading them.</h1>
       <p>
         Add, delete and reorder pages, or turn images into a PDF. Your files are opened, edited and saved right here in your
