@@ -147,7 +147,7 @@
   <main class="landing">
     <div class="pitch">
       <p class="wordmark">bigsuits</p>
-      <h1>Edit PDFs without uploading them.</h1>
+      <h1>Simple, private PDF editing</h1>
       <p>
         Add, delete and reorder pages, or turn images into a PDF. Your files are opened, edited and saved right here in your
         browser, and never leave your device.
