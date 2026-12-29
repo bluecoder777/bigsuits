@@ -482,7 +482,7 @@
     inset: auto;
     margin: 0;
     padding: 6px;
-    border: 1px solid var(--mat-line-strong);
+    border: 1px solid var(--mat-line);
     border-radius: 10px;
     background: var(--mat-deep);
     color: var(--chalk);

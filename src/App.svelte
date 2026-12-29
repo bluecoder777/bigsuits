@@ -327,6 +327,10 @@
     .sheet {
       width: 220px;
     }
+    .sheet strong {
+      max-width: 160px;
+      font-size: 1.2rem;
+    }
     header {
       padding: 8px 12px;
     }

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMaxYMax slice">
+  <g stroke="#eef5ec" stroke-opacity=".13" stroke-width="1.25">
+    <rect x="720" y="-60" width="830" height="1174" rx="12" fill="#11342b" transform="rotate(-76 1550 1114)"/>
+    <rect x="720" y="-60" width="830" height="1174" rx="12" fill="#12362d" transform="rotate(-60 1550 1114)"/>
+    <rect x="720" y="-60" width="830" height="1174" rx="12" fill="#12382f" transform="rotate(-44 1550 1114)"/>
+    <rect x="720" y="-60" width="830" height="1174" rx="12" fill="#143b33" transform="rotate(-28 1550 1114)"/>
+    <rect x="720" y="-60" width="830" height="1174" rx="12" fill="#153e36" transform="rotate(-12 1550 1114)"/>
+    <rect x="720" y="-60" width="830" height="1174" rx="12" fill="#16433a" transform="rotate(4 1550 1114)"/>
+  </g>
+</svg>

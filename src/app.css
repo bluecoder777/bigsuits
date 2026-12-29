@@ -1,9 +1,7 @@
-/* The workspace is a cutting mat: paper goes on it, gets cut and rearranged. */
 :root {
   --mat: #17443c;
   --mat-deep: #103229;
-  --mat-line: rgb(214 240 226 / 0.07);
-  --mat-line-strong: rgb(214 240 226 / 0.14);
+  --mat-line: rgb(214 240 226 / 0.14);
   --chalk: #eef5ec;
   --chalk-dim: #b4ccc0;
   --tape: #f4c531;
@@ -24,11 +22,21 @@
 body {
   margin: 0;
   min-height: 100dvh;
-  background:
-    linear-gradient(var(--mat-line-strong) 1px, transparent 1px) 0 0 / 120px 120px,
-    linear-gradient(90deg, var(--mat-line-strong) 1px, transparent 1px) 0 0 / 120px 120px,
-    linear-gradient(var(--mat-line) 1px, transparent 1px) 0 0 / 24px 24px,
-    linear-gradient(90deg, var(--mat-line) 1px, transparent 1px) 0 0 / 24px 24px;
+}
+
+/* A fan of oversized sheets, like pages being leafed through. It stays put while
+   the pages scroll. A fixed layer, as phones ignore background-attachment. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: url('./background.svg') right bottom / cover no-repeat;
+}
+@media (max-aspect-ratio: 1) {
+  body::before {
+    background-position-x: 32%; /* keep the fanned edges in view */
+  }
 }
 
 button,
