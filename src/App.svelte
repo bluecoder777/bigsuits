@@ -2,12 +2,14 @@
   import { Editor } from './lib/editor.svelte';
   import PageGrid from './lib/PageGrid.svelte';
   import PasswordDialog from './lib/PasswordDialog.svelte';
+  import SaveDialog from './lib/SaveDialog.svelte';
 
   const editor = new Editor();
   let picker: HTMLInputElement;
   let pickGap: number | undefined;
   let grid = $state<PageGrid>();
   let fileOver = $state(false);
+  let saving = $state(false);
 
   const open = $derived(editor.sources.length > 0);
 
@@ -47,15 +49,20 @@
     e.preventDefault();
     const gap = grid?.clearDrop();
     fileOver = false;
+    if (saving) return;
     void editor.addFiles([...e.dataTransfer!.files], gap);
   }
 
+  function save() {
+    if (!editor.busy && editor.pages.length) saving = true;
+  }
+
   function keydown(e: KeyboardEvent) {
-    if (!open || editor.passwordFor || !(e.ctrlKey || e.metaKey)) return;
+    if (!open || saving || editor.passwordFor || !(e.ctrlKey || e.metaKey)) return;
     const key = e.key.toLowerCase();
     if (key === 'z' && !e.shiftKey) editor.undo();
     else if (key === 'y' || (key === 'z' && e.shiftKey)) editor.redo();
-    else if (key === 's') void editor.save();
+    else if (key === 's') save();
     else if (key === 'a') editor.selected = new Set(editor.pages.map((p) => p.id));
     else return;
     e.preventDefault();
@@ -113,7 +120,7 @@
     <button
       class="btn primary"
       disabled={!!editor.busy || editor.pages.length === 0}
-      onclick={() => editor.save()}
+      onclick={save}
     >
       Download PDF
     </button>
@@ -159,6 +166,10 @@
       <span class="choose">{editor.busy ? 'Large files take a moment' : 'or click to choose files'}</span>
     </button>
   </main>
+{/if}
+
+{#if saving}
+  <SaveDialog {editor} onclose={() => (saving = false)} />
 {/if}
 
 {#if editor.passwordFor}

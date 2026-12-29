@@ -26,7 +26,12 @@ const INHERITABLE = ['Resources', 'MediaBox', 'CropBox', 'Rotate'].map(N);
  * copied into it. Deleted pages are really removed, not just unlisted, so their
  * content can't be recovered from the saved file.
  */
-export async function buildPdf(sources: SourceFile[], pages: PageItem[]): Promise<Uint8Array> {
+export async function buildPdf(
+  sources: SourceFile[],
+  pages: PageItem[],
+  /** Last changes to the finished document, such as compression. */
+  finish?: (context: PDFContext, pages: { ref: PDFRef; width: number; height: number }[]) => Promise<void>,
+): Promise<Uint8Array> {
   if (pages.length === 0) throw new Error('A PDF needs at least one page.');
 
   const refs = new Map<string, PDFRef>();
@@ -87,6 +92,7 @@ export async function buildPdf(sources: SourceFile[], pages: PageItem[]): Promis
   catalog.delete(N('PageLabels'));
 
   dropUnreachable(context);
+  await finish?.(context, pages.map(({ width, height }, i) => ({ ref: kids[i], width, height })));
   return out.save({ addDefaultPage: false, updateFieldAppearances: false, rewrite: true });
 }
 

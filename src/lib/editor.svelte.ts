@@ -1,4 +1,5 @@
 import { download, exportPdf } from './export';
+import { fileSize, pdfName } from './file-name';
 import { moveTo, nudge, sameOrder } from './order';
 import { CanvasBlocked } from './canvas';
 import { isImage, openImage } from './image-view';
@@ -19,6 +20,9 @@ export class Editor {
   pages = $state.raw<PageItem[]>([]);
   selected = $state.raw<ReadonlySet<string>>(new Set());
   imagePaper = $state<ImagePaper>('image');
+  compress = $state(false);
+  /** How hard to compress, as a percentage, when compression is on. */
+  compression = $state(50);
   busy = $state<string | null>(null);
   status = $state('');
   error = $state<string | null>(null);
@@ -28,6 +32,7 @@ export class Editor {
   #future = $state.raw<PageItem[][]>([]);
   #saved = $state.raw<PageItem[]>([]);
   #savedPaper = $state<ImagePaper>('image');
+  #name = $state<string | null>(null);
   #thumbs = new Map<string, Promise<Thumb>>();
 
   canUndo = $derived(this.#past.length > 0);
@@ -138,6 +143,17 @@ export class Editor {
     });
   }
 
+  /** The name to download as, without .pdf. */
+  get fileName() {
+    if (this.#name !== null) return this.#name;
+    const [first] = this.sources;
+    const base = first.name.replace(/\.[^.]+$/, '');
+    return first.kind === 'pdf' ? `${base}-edited` : base;
+  }
+  set fileName(name: string) {
+    this.#name = name.trim() || null;
+  }
+
   async save() {
     if (this.busy || this.pages.length === 0) return;
     this.error = null;
@@ -150,14 +166,21 @@ export class Editor {
         return source;
       });
       const sized = pages.map((p) => ({ ...p, ...this.sizeOf(p) }));
-      const pdf = await exportPdf({ sources, pages: sized });
-      const first = this.sources[0];
-      const base = first.name.replace(/\.[^.]+$/, '');
-      const name = first.kind === 'pdf' ? `${base}-edited.pdf` : `${base}.pdf`;
+      const compression = this.compress ? this.compression : undefined;
+      const { pdf, saved } = await exportPdf({ sources, pages: sized, compression }, (done, total) => {
+        this.busy = `Compressing picture ${done + 1} of ${total}`;
+      });
+      const name = pdfName(this.fileName, 'document');
       download(pdf, name);
       this.#saved = pages;
       this.#savedPaper = imagePaper;
-      this.status = `Downloaded ${name}`;
+      this.status = `Downloaded ${name}, ${fileSize(pdf.size)}`;
+      if (compression) {
+        this.status +=
+          saved > (pdf.size + saved) * 0.02
+            ? ` instead of ${fileSize(pdf.size + saved)}`
+            : '. There was little to compress';
+      }
     } catch (e) {
       console.error(e);
       this.error = `Couldn't make the PDF. ${e instanceof Error ? e.message : ''}`;
@@ -178,6 +201,7 @@ export class Editor {
     this.pages = this.#saved = [];
     this.selected = new Set();
     this.#past = this.#future = [];
+    this.#name = null;
     this.error = null;
     this.status = '';
   }

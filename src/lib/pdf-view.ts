@@ -2,9 +2,10 @@
 // JavaScript features, such as Map.getOrInsertComputed (missing in Firefox 143).
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { canReadCanvas } from './canvas';
+import { guarded } from './worker-url';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 
-pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+pdfjs.GlobalWorkerOptions.workerSrc = guarded(workerUrl);
 
 const assets = new URL('./pdfjs/', document.baseURI).href;
 
