@@ -5,7 +5,7 @@ import { mozjpeg } from './mozjpeg';
 /** Fetches the JPEG code from our own site. Only needed when compressing. */
 export async function loadJpegCodec() {
   const load = async (url: string) => {
-    const response = await fetch(url);
+    const response = await fetch(new URL(url, import.meta.url)); // the worker itself has no address to be relative to
     if (!response.ok) throw new Error('The compression tool could not be loaded. Check your connection.');
     return WebAssembly.compile(await response.arrayBuffer());
   };
